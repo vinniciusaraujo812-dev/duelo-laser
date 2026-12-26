@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Duelo Laser</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#FF0000">
+<style>
+*{box-sizing:border-box;font-family:system-ui,sans-serif}
+body{margin:0;background:#17181c;color:#fff;padding:14px}
+h1{font-size:20px}.card{background:#24262b;border-radius:22px;overflow:hidden}
+.legend{padding:16px;font-size:14px;line-height:1.7}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin:0 6px}
+canvas{width:100%;display:block;background:#0a1626}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;padding:14px}
+.stats b{display:block}.controls{padding:18px 0}
+select{width:100%;margin:10px 0 16px;padding:16px;border-radius:12px;background:#2b2d33;color:#fff}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{padding:15px;border:0;border-radius:999px;font-weight:600}
+#fire{background:#b9dcff}#reset{background:#2b2d33;color:#eee}
+</style>
+</head>
+<body>
+<h1>Duelo Laser</h1>
+<div class="card">
+<div class="legend"><span class="dot" style="background:#ff2b2b"></span>Rajada óptica <span class="dot" style="background:#a855f7"></span>Feitiço arcano<br><span class="dot" style="background:#10b981"></span>Plasma tecnológico</div>
+<canvas id="game" width="860" height="380"></canvas>
+<div class="stats"><div>Ciclope<b id="hpC">100%</b></div><div>Pontuação<b id="score">0</b></div><div>Destino<b id="hpD">100%</b></div></div>
+</div>
+<div class="controls"><label>Modo do visor</label>
+<select id="mode"><option value="preciso">Foco preciso</option><option value="amplo">Rajada ampla</option><option value="max">Sem visor (MAX)</option></select>
+<div class="btns"><button id="fire">Rajada óptica</button><button id="reset">Reiniciar duelo</button></div></div>
+<script>
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const c=document.getElementById('game'),x=c.getContext('2d'),lanes=[105,190,295];let S;
+function reset(){S={hpC:100,hpD:100,score:0,energy:100,paused:false,over:false,beam:0,cLane:1,dLane:2,cY:190,dY:295,shots:[],moveT:0,shootT:1};upd()}
+function upd(){hpC.textContent=Math.max(0,Math.round(S.hpC))+'%';hpD.textContent=Math.max(0,Math.round(S.hpD))+'%';score.textContent=S.score}
+fire.onclick=()=>{if(S.over||S.paused||S.energy<25)return;S.energy-=25;S.beam=.45;let d=mode.value=='max'?18:mode.value=='amplo'?7:9;if(Math.abs(S.cY-S.dY)<55||mode.value=='amplo'){S.hpD-=d;S.score+=d*18}else S.score+=20;if(S.hpD<=0){S.hpD=0;S.over=true}upd()};
+reset.onclick=reset;
+c.onclick=e=>{let r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*860,py=(e.clientY-r.top)/r.height*380;if(px>745&&py<85){S.paused=!S.paused;return}if(px<300)S.cLane=py<S.cY?Math.max(0,S.cLane-1):Math.min(2,S.cLane+1)};
+function hero(px,py){x.fillStyle='#1557c0';x.fillRect(px-16,py-18,32,50);x.fillStyle='#f2b183';x.beginPath();x.arc(px,py-32,16,0,7);x.fill();x.fillStyle='#ff2222';x.fillRect(px-15,py-38,34,8)}
+function vil(px,py){x.fillStyle='#159947';x.fillRect(px-26,py-50,52,92);x.fillStyle='#c0c6ce';x.fillRect(px-13,py-42,26,34);x.fillStyle='#111';x.fillRect(px-9,py-30,6,5);x.fillRect(px+4,py-30,6,5)}
+let last=performance.now();
+function loop(now){let dt=Math.min(.05,(now-last)/1000);last=now;
+if(!S.paused&&!S.over){S.energy=Math.min(100,S.energy+dt*28);if(S.beam>0)S.beam-=dt;S.moveT-=dt;S.shootT-=dt;
+if(S.moveT<=0){S.moveT=1.8;S.dLane=Math.floor(Math.random()*3)}
+if(S.shootT<=0){S.shootT=1.4;let p=Math.random()<.55;S.shots.push({x:690,y:S.dY,v:p?190:360,p})}
+S.cY+=(lanes[S.cLane]-S.cY)*dt*7;S.dY+=(lanes[S.dLane]-S.dY)*dt*5;
+S.shots=S.shots.filter(s=>{s.x-=s.v*dt;if(Math.abs(s.x-145)<35&&Math.abs(s.y-S.cY)<45){S.hpC-=s.p?11:7;if(S.hpC<=0)S.over=true;upd();return false}return s.x>-40})}
+x.fillStyle='#0a1626';x.fillRect(0,0,860,380);
+x.strokeStyle='rgba(255,255,255,.15)';x.setLineDash([8,10]);lanes.forEach(y=>{x.beginPath();x.moveTo(20,y+42);x.lineTo(840,y+42);x.stroke()});x.setLineDash([]);
+x.font='600 22px system-ui';x.fillStyle='#8ecbff';x.fillText('Ciclope',28,42);x.fillStyle='#52e88a';x.fillText('Destino',640,42);
+function bar(px,w,v,col){x.fillStyle='#26344a';x.fillRect(px,54,w,11);x.fillStyle=col;x.fillRect(px,54,w*Math.max(0,v)/100,11)}
+bar(28,190,S.hpC,'#3b82f6');bar(555,190,S.hpD,'#22c55e');
+x.fillStyle='#3a3d44';x.beginPath();x.arc(790,55,34,0,7);x.fill();x.fillStyle='#fff';x.fillRect(778,40,8,30);x.fillRect(793,40,8,30);
+if(S.beam>0){x.strokeStyle='#ff2222';x.lineWidth=13;x.beginPath();x.moveTo(165,S.cY-34);x.lineTo(860,S.cY-34);x.stroke()}
+hero(145,S.cY);vil(735,S.dY);
+S.shots.forEach(s=>{x.fillStyle=s.p?'#9333ea':'#10b981';x.beginPath();x.arc(s.x,s.y,s.p?22:11,0,7);x.fill()});
+if(S.over){x.fillStyle='#fff';x.font='600 34px system-ui';x.textAlign='center';x.fillText(S.hpD<=0?'Vitória do Ciclope':'Vitória do Destino',430,180);x.textAlign='left'}
+requestAnimationFrame(loop)}
+reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
